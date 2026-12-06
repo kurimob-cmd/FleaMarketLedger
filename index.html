@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>フリマ台帳 | Flea Market Ledger</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root{
+    --bg:#fdf6ee; --card:#ffffff; --ink:#33302b; --sub:#8a8175;
+    --accent:#e8734a; --accent-dark:#c85a35; --line:#f0e3d3;
+    --green:#2e9e5b; --red:#d64545; --blue:#3a7bd5; --gold:#e6a817;
+  }
+  body{ font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+    background:var(--bg); color:var(--ink); min-height:100vh; padding-bottom:96px; }
+  header{ position:sticky; top:0; z-index:10; background:var(--accent); color:#fff;
+    padding:12px 16px; display:flex; align-items:center; justify-content:space-between;
+    box-shadow:0 2px 8px rgba(0,0,0,.15); }
+  header h1{ font-size:20px; font-weight:800; letter-spacing:.02em; }
+  header .lang-btn{ background:rgba(255,255,255,.22); color:#fff; border:2px solid rgba(255,255,255,.65);
+    border-radius:999px; padding:4px 14px; font-size:14px; font-weight:700; cursor:pointer; }
+  main{ max-width:640px; margin:0 auto; padding:14px 12px 0; }
+  .tabs{ display:flex; gap:6px; margin-bottom:14px; }
+  .tab{ flex:1; padding:10px 4px; border:none; border-radius:12px; background:#f3e7d7; color:var(--sub);
+    font-size:14px; font-weight:700; cursor:pointer; }
+  .tab.active{ background:var(--accent); color:#fff; }
+  .view{ display:none; } .view.active{ display:block; }
+  .card{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px;
+    box-shadow:0 1px 3px rgba(120,80,20,.06); }
+  .chips{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+  .chip{ padding:7px 14px; border-radius:999px; border:2px solid var(--line); background:#fff; color:var(--sub);
+    font-size:13px; font-weight:700; cursor:pointer; }
+  .chip.active{ background:var(--ink); color:#fff; border-color:var(--ink); }
+  .item{ cursor:pointer; }
+  .item .row1{ display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+  .item .name{ font-size:16px; font-weight:700; word-break:break-all; }
+  .badge{ flex:none; font-size:11px; font-weight:800; padding:3px 9px; border-radius:999px; color:#fff; }
+  .badge.listed{ background:var(--blue); } .badge.sold{ background:var(--green); } .badge.cancelled{ background:#a39a8c; }
+  .badge.plat{ background:#efe6d8; color:var(--sub); }
+  .item .meta{ margin-top:6px; font-size:13px; color:var(--sub); display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .item .profit{ font-size:17px; font-weight:800; }
+  .profit.plus{ color:var(--green); } .profit.minus{ color:var(--red); }
+  .stale{ color:var(--red); font-weight:700; }
+  .empty{ text-align:center; color:var(--sub); padding:36px 10px; font-size:14px; line-height:1.9; }
+  label{ display:block; font-size:13px; font-weight:700; color:var(--sub); margin:14px 0 6px; }
+  label:first-child{ margin-top:0; }
+  input[type=text], input[type=number], input[type=date], select, textarea{
+    width:100%; padding:11px 12px; border:2px solid var(--line); border-radius:10px; font-size:16px;
+    background:#fff; color:var(--ink); font-family:inherit; }
+  textarea{ min-height:56px; resize:vertical; }
+  input:focus, select:focus, textarea:focus{ outline:none; border-color:var(--accent); }
+  .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .seg{ display:flex; gap:6px; }
+  .seg button{ flex:1; padding:10px 4px; border-radius:10px; border:2px solid var(--line); background:#fff;
+    font-size:14px; font-weight:700; color:var(--sub); cursor:pointer; }
+  .seg button.active{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .preview{ background:#fdf1e3; border:2px dashed var(--accent); border-radius:12px; padding:12px 14px; margin-top:16px;
+    font-size:14px; line-height:1.8; }
+  .preview .big{ font-size:20px; font-weight:800; }
+  .btn{ display:block; width:100%; padding:14px; border:none; border-radius:12px; font-size:16px; font-weight:800;
+    cursor:pointer; margin-top:14px; }
+  .btn.primary{ background:var(--accent); color:#fff; } .btn.primary:active{ background:var(--accent-dark); }
+  .btn.ghost{ background:#fff; color:var(--ink); border:2px solid var(--line); }
+  .btn.danger{ background:#fff; color:var(--red); border:2px solid #f3c1c1; }
+  .fab{ position:fixed; right:18px; bottom:22px; z-index:20; width:60px; height:60px; border-radius:50%;
+    background:var(--accent); color:#fff; border:none; font-size:30px; font-weight:700; cursor:pointer;
+    box-shadow:0 4px 14px rgba(200,90,53,.45); }
+  .sum-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .sum-cell{ background:#fdf9f3; border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .sum-cell .k{ font-size:12px; color:var(--sub); font-weight:700; }
+  .sum-cell .v{ font-size:20px; font-weight:800; margin-top:2px; }
+  .sum-cell.wide{ grid-column:1 / -1; }
+  table{ width:100%; border-collapse:collapse; font-size:13px; }
+  th, td{ padding:8px 6px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+  th:first-child, td:first-child{ text-align:left; }
+  th{ color:var(--sub); font-size:12px; }
+  .month-nav{ display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  .month-nav button{ width:40px; height:40px; border-radius:50%; border:2px solid var(--line); background:#fff;
+    font-size:18px; cursor:pointer; color:var(--ink); }
+  .month-nav .cur{ font-size:17px; font-weight:800; }
+  .note{ font-size:12px; color:var(--sub); line-height:1.8; margin-top:10px; }
+  .hidden{ display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="appTitle">📦 フリマ台帳</h1>
+  <button class="lang-btn" id="langBtn">EN</button>
+</header>
+<main>
+  <div class="tabs">
+    <button class="tab active" data-view="list" id="tabList"></button>
+    <button class="tab" data-view="summary" id="tabSummary"></button>
+    <button class="tab" data-view="data" id="tabData"></button>
+  </div>
+
+  <!-- 一覧 -->
+  <section class="view active" id="view-list">
+    <div class="chips" id="filterChips">
+      <button class="chip active" data-filter="all"></button>
+      <button class="chip" data-filter="listed"></button>
+      <button class="chip" data-filter="sold"></button>
+      <button class="chip" data-filter="cancelled"></button>
+    </div>
+    <div id="listStats"></div>
+    <div id="itemList"></div>
+  </section>
+
+  <!-- 登録・編集 -->
+  <section class="view" id="view-edit">
+    <div class="card">
+      <label id="lbName"></label>
+      <input type="text" id="fName" maxlength="60">
+      <label id="lbPlatform"></label>
+      <div class="seg" id="fPlatform"></div>
+      <div class="grid2">
+        <div><label id="lbListDate"></label><input type="date" id="fListDate"></div>
+        <div><label id="lbListPrice"></label><input type="number" id="fListPrice" inputmode="numeric" min="0"></div>
+      </div>
+      <div class="grid2">
+        <div><label id="lbCost"></label><input type="number" id="fCost" inputmode="numeric" min="0"></div>
+        <div><label id="lbStatus"></label>
+          <select id="fStatus">
+            <option value="listed"></option>
+            <option value="sold"></option>
+            <option value="cancelled"></option>
+          </select>
+        </div>
+      </div>
+      <div id="soldFields" class="hidden">
+        <div class="grid2">
+          <div><label id="lbSoldDate"></label><input type="date" id="fSoldDate"></div>
+          <div><label id="lbSoldPrice"></label><input type="number" id="fSoldPrice" inputmode="numeric" min="0"></div>
+        </div>
+        <div class="grid2">
+          <div><label id="lbFee"></label><input type="number" id="fFee" inputmode="numeric" min="0"></div>
+          <div><label id="lbShipping"></label><input type="number" id="fShipping" inputmode="numeric" min="0"></div>
+        </div>
+        <div><label id="lbPacking"></label><input type="number" id="fPacking" inputmode="numeric" min="0"></div>
+      </div>
+      <label id="lbMemo"></label>
+      <textarea id="fMemo" maxlength="200"></textarea>
+      <div class="preview" id="preview"></div>
+      <button class="btn primary" id="saveBtn"></button>
+      <button class="btn ghost" id="cancelBtn"></button>
+      <button class="btn danger hidden" id="deleteBtn"></button>
+    </div>
+  </section>
+
+  <!-- サマリ -->
+  <section class="view" id="view-summary">
+    <div class="month-nav">
+      <button id="prevMonth">‹</button>
+      <div class="cur" id="curMonth"></div>
+      <button id="nextMonth">›</button>
+    </div>
+    <div class="card">
+      <div class="sum-grid" id="monthSummary"></div>
+    </div>
+    <div class="card">
+      <h3 id="yearTitle" style="font-size:15px;margin-bottom:10px;"></h3>
+      <div class="sum-grid" id="yearSummary"></div>
+      <p class="note" id="taxNote"></p>
+    </div>
+    <div class="card">
+      <h3 id="monthTableTitle" style="font-size:15px;margin-bottom:8px;"></h3>
+      <div style="overflow-x:auto;"><table id="monthTable"></table></div>
+    </div>
+  </section>
+
+  <!-- データ -->
+  <section class="view" id="view-data">
+    <div class="card">
+      <h3 id="dataTitle" style="font-size:15px;margin-bottom:6px;"></h3>
+      <p class="note" id="dataDesc" style="margin-top:0;"></p>
+      <button class="btn primary" id="csvExportBtn"></button>
+      <button class="btn ghost" id="csvImportBtn"></button>
+      <input type="file" id="csvFile" accept=".csv,text/csv" class="hidden">
+      <button class="btn danger" id="wipeBtn"></button>
+    </div>
+  </section>
+</main>
+<button class="fab" id="fab">＋</button>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const ITEMS_KEY = "fleamarketledger.items.v1";
+const LANG_KEY = "fleamarketledger.lang";
+const PLATFORMS = ["mercari","rakuma","yahoo","yahoofurima","other"];
+const RATES = { mercari:0.10, rakuma:0.06, yahoo:0.10, yahoofurima:0.05, other:0 };
+
+const STR = {
+  ja: {
+    title: "📦 フリマ台帳",
+    tabList: "一覧", tabSummary: "サマリ", tabData: "データ",
+    fAll: "すべて", fListed: "出品中", fSold: "販売済", fCancelled: "キャンセル",
+    stListed: "出品中", stSold: "販売済", stCancelled: "キャンセル",
+    plat: { mercari:"メルカリ", rakuma:"ラクマ", yahoo:"ヤフオク", yahoofurima:"Yahoo!フリマ", other:"その他" },
+    empty: "まだ記録がありません。<br>右下の ＋ から出品を登録してみましょう。",
+    emptyFilter: "この状態の商品はありません。",
+    lbName: "商品名", lbPlatform: "プラットフォーム", lbListDate: "出品日", lbListPrice: "出品価格（円）",
+    lbCost: "仕入れ値（円）", lbStatus: "状態", lbSoldDate: "販売日", lbSoldPrice: "販売価格（円）",
+    lbFee: "手数料（円）", lbShipping: "送料（円）", lbPacking: "梱包費（円）", lbMemo: "メモ",
+    feeHint: "販売価格から自動計算されます（手入力で直せます）",
+    save: "保存する", cancel: "キャンセル", del: "この商品を削除",
+    confirmDelete: "この商品を削除しますか？", confirmWipe: "すべての記録を削除しますか？この操作は取り消せません。",
+    confirmImportReplace: "今の記録をすべて消して、CSVの内容に置き換えますか？\n（キャンセルを押すと「追加」として読み込みます）",
+    pvEstProfit: "見込み利益", pvProfit: "利益", pvSales: "売上", pvFee: "手数料", pvShipPack: "送料＋梱包", pvCost: "仕入れ",
+    daysListed: "出品{0}日目", daysToSell: "{0}日で売却", listedOn: "出品 {0}",
+    statsListed: "出品中 {0}件 ・ 仕入れ総額 {1}",
+    sumCount: "販売件数", sumSales: "売上", sumFee: "手数料", sumShip: "送料・梱包", sumCost: "仕入れ", sumProfit: "利益",
+    yearTitle: "{0}年の合計", monthTableTitle: "月ごとの推移",
+    thMonth: "月", thCount: "件数", thSales: "売上", thProfit: "利益",
+    taxNote: "※ 年間利益は確定申告の目安に使えます。申告が必要かどうかは所得全体で決まります。詳しくは税務署や税理士にご確認ください。",
+    dataTitle: "データの管理", dataDesc: "記録はこのブラウザの中だけに保存されます。CSVで書き出して、Excelや確定申告の集計に使えます。",
+    csvExport: "CSVを書き出す", csvImport: "CSVを読み込む", wipe: "すべての記録を削除",
+    imported: "{0}件を読み込みました。", importFailed: "CSVを読み込めませんでした。形式を確認してください。",
+    nameRequired: "商品名を入れてください。",
+    yen: "円"
+  },
+  en: {
+    title: "📦 Flea Market Ledger",
+    tabList: "Items", tabSummary: "Summary", tabData: "Data",
+    fAll: "All", fListed: "Listed", fSold: "Sold", fCancelled: "Cancelled",
+    stListed: "Listed", stSold: "Sold", stCancelled: "Cancelled",
+    plat: { mercari:"Mercari", rakuma:"Rakuma", yahoo:"Yahoo! Auctions", yahoofurima:"Yahoo! Flea Market", other:"Other" },
+    empty: "No records yet.<br>Tap ＋ at the bottom right to add your first listing.",
+    emptyFilter: "No items with this status.",
+    lbName: "Item name", lbPlatform: "Platform", lbListDate: "Listed date", lbListPrice: "Listing price (JPY)",
+    lbCost: "Cost (JPY)", lbStatus: "Status", lbSoldDate: "Sold date", lbSoldPrice: "Sold price (JPY)",
+    lbFee: "Fee (JPY)", lbShipping: "Shipping (JPY)", lbPacking: "Packing (JPY)", lbMemo: "Memo",
+    feeHint: "Auto-calculated from the sold price (editable)",
+    save: "Save", cancel: "Cancel", del: "Delete this item",
+    confirmDelete: "Delete this item?", confirmWipe: "Delete ALL records? This cannot be undone.",
+    confirmImportReplace: "Replace all current records with the CSV contents?\n(Cancel to import as \"add\" instead.)",
+    pvEstProfit: "Est. profit", pvProfit: "Profit", pvSales: "Sales", pvFee: "Fee", pvShipPack: "Ship+Pack", pvCost: "Cost",
+    daysListed: "Day {0} listed", daysToSell: "Sold in {0} days", listedOn: "Listed {0}",
+    statsListed: "{0} listed · total cost {1}",
+    sumCount: "Items sold", sumSales: "Sales", sumFee: "Fees", sumShip: "Ship/Pack", sumCost: "Cost", sumProfit: "Profit",
+    yearTitle: "{0} totals", monthTableTitle: "By month",
+    thMonth: "Month", thCount: "Items", thSales: "Sales", thProfit: "Profit",
+    taxNote: "* Yearly profit can help at tax time. Whether you must file depends on your total income; please check with a tax office or accountant.",
+    dataTitle: "Manage data", dataDesc: "Records are stored only in this browser. Export a CSV for spreadsheets or tax aggregation.",
+    csvExport: "Export CSV", csvImport: "Import CSV", wipe: "Delete all records",
+    imported: "Imported {0} items.", importFailed: "Could not import the CSV. Please check the format.",
+    nameRequired: "Please enter an item name.",
+    yen: "JPY"
+  }
+};
+let lang = localStorage.getItem(LANG_KEY) || "ja";
+const t = () => STR[lang];
+const fmt = n => (Math.round(n)||0).toLocaleString(lang === "ja" ? "ja-JP" : "en-US");
+const money = n => lang === "ja" ? fmt(n) + "円" : "¥" + fmt(n);
+const rep = (s, ...a) => a.reduce((x, v, i) => x.replace("{" + i + "}", v), s);
+
+let items = [];
+try { items = JSON.parse(localStorage.getItem(ITEMS_KEY) || "[]"); } catch(e) { items = []; }
+let filter = "all";
+let editingId = null;
+let curPlat = "mercari";
+let viewMonth = (() => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0"); })();
+
+function save() { localStorage.setItem(ITEMS_KEY, JSON.stringify(items)); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function todayStr() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
+function feeAuto(plat, price) { return Math.round((price || 0) * (RATES[plat] || 0)); }
+function profitOf(it) { return (it.soldPrice||0) - (it.fee||0) - (it.shipping||0) - (it.packing||0) - (it.cost||0); }
+function daysBetween(a, b) { return Math.round((new Date(b + "T00:00:00") - new Date(a + "T00:00:00")) / 86400000); }
+
+function applyLang() {
+  const s = t();
+  document.documentElement.lang = lang;
+  $("#appTitle").textContent = s.title;
+  $("#langBtn").textContent = lang === "ja" ? "EN" : "日本語";
+  $("#tabList").textContent = s.tabList; $("#tabSummary").textContent = s.tabSummary; $("#tabData").textContent = s.tabData;
+  const chips = $("#filterChips").children;
+  chips[0].textContent = s.fAll; chips[1].textContent = s.fListed; chips[2].textContent = s.fSold; chips[3].textContent = s.fCancelled;
+  $("#lbName").textContent = s.lbName; $("#lbPlatform").textContent = s.lbPlatform;
+  $("#lbListDate").textContent = s.lbListDate; $("#lbListPrice").textContent = s.lbListPrice;
+  $("#lbCost").textContent = s.lbCost; $("#lbStatus").textContent = s.lbStatus;
+  $("#lbSoldDate").textContent = s.lbSoldDate; $("#lbSoldPrice").textContent = s.lbSoldPrice;
+  $("#lbFee").textContent = s.lbFee + "（" + s.feeHint + "）";
+  $("#lbShipping").textContent = s.lbShipping; $("#lbPacking").textContent = s.lbPacking;
+  $("#lbMemo").textContent = s.lbMemo;
+  const st = $("#fStatus").options;
+  st[0].textContent = s.stListed; st[1].textContent = s.stSold; st[2].textContent = s.stCancelled;
+  $("#saveBtn").textContent = s.save; $("#cancelBtn").textContent = s.cancel; $("#deleteBtn").textContent = s.del;
+  $("#dataTitle").textContent = s.dataTitle; $("#dataDesc").textContent = s.dataDesc;
+  $("#csvExportBtn").textContent = s.csvExport; $("#csvImportBtn").textContent = s.csvImport; $("#wipeBtn").textContent = s.wipe;
+  renderPlatformSeg(); renderList(); renderSummary();
+}
+
+function showView(v) {
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.view === v));
+  document.querySelectorAll(".view").forEach(x => x.classList.remove("active"));
+  $("#view-" + v).classList.add("active");
+  $("#fab").classList.toggle("hidden", v === "edit");
+  if (v === "summary") renderSummary();
+  window.scrollTo(0, 0);
+}
+
+function renderList() {
+  const s = t();
+  const listed = items.filter(i => i.status === "listed");
+  const totalCost = listed.reduce((a, i) => a + (i.cost || 0), 0);
+  $("#listStats").innerHTML = listed.length
+    ? '<div class="card" style="padding:10px 14px;font-size:14px;">' + rep(s.statsListed, listed.length, money(totalCost)) + "</div>" : "";
+  const sorted = [...items].sort((a, b) => (b.listDate || "").localeCompare(a.listDate || "") || (b.createdAt||0) - (a.createdAt||0));
+  const shown = filter === "all" ? sorted : sorted.filter(i => i.status === filter);
+  const box = $("#itemList");
+  if (!shown.length) { box.innerHTML = '<div class="empty">' + (items.length ? s.emptyFilter : s.empty) + "</div>"; return; }
+  box.innerHTML = shown.map(it => {
+    const stLabel = it.status === "listed" ? s.stListed : it.status === "sold" ? s.stSold : s.stCancelled;
+    let meta = '<span class="badge plat">' + s.plat[it.platform] + "</span>";
+    meta += "<span>" + rep(s.listedOn, it.listDate || "-") + "</span>";
+    if (it.status === "listed") {
+      const d = daysBetween(it.listDate, todayStr()) + 1;
+      meta += '<span class="' + (d >= 30 ? "stale" : "") + '">' + rep(s.daysListed, d) + "</span>";
+      meta += "<span>" + money(it.listPrice) + "</span>";
+    } else if (it.status === "sold") {
+      const d = daysBetween(it.listDate, it.soldDate);
+      if (!isNaN(d) && d >= 0) meta += "<span>" + rep(s.daysToSell, d) + "</span>";
+    }
+    let right = "";
+    if (it.status === "sold") {
+      const p = profitOf(it);
+      right = '<div class="profit ' + (p >= 0 ? "plus" : "minus") + '">' + (p >= 0 ? "+" : "") + money(p) + "</div>";
+    }
+    return '<div class="card item" data-id="' + it.id + '"><div class="row1"><div class="name">' +
+      escapeHtml(it.name) + '</div><span class="badge ' + it.status + '">' + stLabel + "</span></div>" +
+      '<div class="meta">' + meta + "</div>" +
+      (right ? '<div style="margin-top:6px;text-align:right;">' + right + "</div>" : "") + "</div>";
+  }).join("");
+  box.querySelectorAll(".item").forEach(el => el.addEventListener("click", () => openEdit(el.dataset.id)));
+}
+function escapeHtml(x) { return String(x ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c])); }
+
+function renderPlatformSeg() {
+  const s = t();
+  $("#fPlatform").innerHTML = PLATFORMS.map(p =>
+    '<button type="button" data-p="' + p + '" class="' + (p === curPlat ? "active" : "") + '">' + s.plat[p] + "</button>").join("");
+  $("#fPlatform").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    curPlat = b.dataset.p; renderPlatformSeg(); refreshPreview();
+  }));
+}
+
+function openEdit(id) {
+  editingId = id || null;
+  const it = id ? items.find(i => i.id === id) : null;
+  curPlat = it ? it.platform : "mercari";
+  $("#fName").value = it ? it.name : "";
+  $("#fListDate").value = it ? it.listDate : todayStr();
+  $("#fListPrice").value = it ? it.listPrice : "";
+  $("#fCost").value = it ? it.cost : "";
+  $("#fStatus").value = it ? it.status : "listed";
+  $("#fSoldDate").value = it ? (it.soldDate || todayStr()) : todayStr();
+  $("#fSoldPrice").value = it ? (it.soldPrice ?? "") : "";
+  $("#fFee").value = it ? (it.fee ?? "") : "";
+  $("#fShipping").value = it ? (it.shipping ?? "") : "";
+  $("#fPacking").value = it ? (it.packing ?? "") : "";
+  $("#fMemo").value = it ? (it.memo || "") : "";
+  $("#deleteBtn").classList.toggle("hidden", !it);
+  renderPlatformSeg(); syncSoldFields(); refreshPreview();
+  showView("edit");
+}
+function syncSoldFields() { $("#soldFields").classList.toggle("hidden", $("#fStatus").value !== "sold"); }
+
+function num(id) { const v = parseFloat($(id).value); return isNaN(v) ? 0 : v; }
+function refreshPreview() {
+  const s = t();
+  const status = $("#fStatus").value;
+  const cost = num("#fCost");
+  if (status === "sold") {
+    const sp = num("#fSoldPrice");
+    const feeTxt = $("#fFee").value;
+    const fee = feeTxt === "" ? feeAuto(curPlat, sp) : parseFloat(feeTxt) || 0;
+    const ship = num("#fShipping"), pack = num("#fPacking");
+    const p = sp - fee - ship - pack - cost;
+    $("#preview").innerHTML = s.pvProfit + '：<span class="big" style="color:' + (p >= 0 ? "var(--green)" : "var(--red)") + '">' +
+      money(p) + "</span><br>" + s.pvSales + " " + money(sp) + " − " + s.pvFee + " " + money(fee) + " − " +
+      s.pvShipPack + " " + money(ship + pack) + " − " + s.pvCost + " " + money(cost);
+  } else {
+    const lp = num("#fListPrice");
+    const fee = feeAuto(curPlat, lp);
+    const p = lp - fee - cost;
+    $("#preview").innerHTML = s.pvEstProfit + "（" + s.plat[curPlat] + "）：" + '<span class="big">' + money(p) + "</span><br>" +
+      money(lp) + " − " + s.pvFee + " " + money(fee) + " − " + s.pvCost + " " + money(cost);
+  }
+}
+
+function saveItem() {
+  const s = t();
+  const name = $("#fName").value.trim();
+  if (!name) { alert(s.nameRequired); return; }
+  const status = $("#fStatus").value;
+  const rec = {
+    id: editingId || uid(),
+    createdAt: editingId ? (items.find(i => i.id === editingId)?.createdAt || Date.now()) : Date.now(),
+    name, platform: curPlat,
+    listDate: $("#fListDate").value || todayStr(),
+    listPrice: num("#fListPrice"), cost: num("#fCost"), status,
+    soldDate: status === "sold" ? ($("#fSoldDate").value || todayStr()) : null,
+    soldPrice: status === "sold" ? num("#fSoldPrice") : null,
+    fee: status === "sold" ? ($("#fFee").value === "" ? feeAuto(curPlat, num("#fSoldPrice")) : num("#fFee")) : null,
+    shipping: status === "sold" ? num("#fShipping") : null,
+    packing: status === "sold" ? num("#fPacking") : null,
+    memo: $("#fMemo").value.trim()
+  };
+  if (editingId) items = items.map(i => i.id === editingId ? rec : i); else items.push(rec);
+  save(); showView("list"); renderList();
+}
+
+function agg(list) {
+  return {
+    count: list.length,
+    sales: list.reduce((a, i) => a + (i.soldPrice || 0), 0),
+    fee: list.reduce((a, i) => a + (i.fee || 0), 0),
+    ship: list.reduce((a, i) => a + (i.shipping || 0) + (i.packing || 0), 0),
+    cost: list.reduce((a, i) => a + (i.cost || 0), 0),
+    profit: list.reduce((a, i) => a + profitOf(i), 0)
+  };
+}
+function sumCell(k, v, wide) {
+  return '<div class="sum-cell' + (wide ? " wide" : "") + '"><div class="k">' + k + '</div><div class="v">' + v + "</div></div>";
+}
+function renderSummary() {
+  const s = t();
+  const [y, m] = viewMonth.split("-").map(Number);
+  $("#curMonth").textContent = lang === "ja" ? y + "年" + m + "月" : viewMonth;
+  const sold = items.filter(i => i.status === "sold" && i.soldDate);
+  const ma = agg(sold.filter(i => i.soldDate.startsWith(viewMonth)));
+  $("#monthSummary").innerHTML =
+    sumCell(s.sumProfit, money(ma.profit), true) +
+    sumCell(s.sumCount, ma.count + (lang === "ja" ? "件" : "")) +
+    sumCell(s.sumSales, money(ma.sales)) +
+    sumCell(s.sumFee, money(ma.fee)) +
+    sumCell(s.sumCost, money(ma.cost));
+  $("#yearTitle").textContent = rep(s.yearTitle, y);
+  const ya = agg(sold.filter(i => i.soldDate.startsWith(String(y))));
+  $("#yearSummary").innerHTML =
+    sumCell(s.sumProfit, money(ya.profit), true) +
+    sumCell(s.sumCount, ya.count + (lang === "ja" ? "件" : "")) +
+    sumCell(s.sumSales, money(ya.sales));
+  $("#taxNote").textContent = s.taxNote;
+  const months = {};
+  sold.forEach(i => { const k = i.soldDate.slice(0, 7); (months[k] = months[k] || []).push(i); });
+  const keys = Object.keys(months).sort().reverse().slice(0, 12);
+  $("#monthTable").innerHTML = "<tr><th>" + s.thMonth + "</th><th>" + s.thCount + "</th><th>" + s.thSales + "</th><th>" + s.thProfit + "</th></tr>" +
+    (keys.length ? keys.map(k => { const a = agg(months[k]);
+      return "<tr><td>" + k + "</td><td>" + a.count + "</td><td>" + money(a.sales) + "</td><td>" + money(a.profit) + "</td></tr>"; }).join("")
+      : '<tr><td colspan="4" style="text-align:center;color:var(--sub);">-</td></tr>');
+}
+
+const CSV_HEAD = ["出品日","商品名","プラットフォーム","出品価格","仕入れ値","状態","販売日","販売価格","手数料","送料","梱包費","利益","メモ"];
+const PLAT_JA = { mercari:"メルカリ", rakuma:"ラクマ", yahoo:"ヤフオク", yahoofurima:"Yahoo!フリマ", other:"その他" };
+const ST_JA = { listed:"出品中", sold:"販売済", cancelled:"キャンセル" };
+function csvEsc(v) { v = String(v ?? ""); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function exportCsv() {
+  const rows = [CSV_HEAD.join(",")];
+  [...items].sort((a, b) => (a.listDate||"").localeCompare(b.listDate||"")).forEach(it => {
+    rows.push([it.listDate, it.name, PLAT_JA[it.platform], it.listPrice, it.cost, ST_JA[it.status],
+      it.soldDate || "", it.soldPrice ?? "", it.fee ?? "", it.shipping ?? "", it.packing ?? "",
+      it.status === "sold" ? profitOf(it) : "", it.memo || ""].map(csvEsc).join(","));
+  });
+  const blob = new Blob(["\uFEFF" + rows.join("\r\n")], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "fleamarket-ledger.csv"; a.click();
+  URL.revokeObjectURL(a.href);
+}
+function parseCsv(text) {
+  const out = []; let row = [], cur = "", q = false;
+  text = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i+1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(cur); cur = ""; }
+    else if (c === "\n") { row.push(cur); cur = ""; out.push(row); row = []; }
+    else if (c !== "\r") cur += c;
+  }
+  if (cur !== "" || row.length) { row.push(cur); out.push(row); }
+  return out.filter(r => r.length > 1 || (r[0] && r[0].trim() !== ""));
+}
+function importCsv(text) {
+  const s = t();
+  const rows = parseCsv(text);
+  if (rows.length < 2) throw new Error("empty");
+  const revP = {}; Object.entries(PLAT_JA).forEach(([k, v]) => revP[v] = k);
+  const revS = {}; Object.entries(ST_JA).forEach(([k, v]) => revS[v] = k);
+  const start = rows[0][0].includes("出品日") ? 1 : 0;
+  const parsed = [];
+  for (let i = start; i < rows.length; i++) {
+    const r = rows[i]; if (!r[1]) continue;
+    const n = v => { const x = parseFloat(String(v ?? "").replace(/[^0-9.\-]/g, "")); return isNaN(x) ? 0 : x; };
+    const status = revS[r[5]] || "listed";
+    parsed.push({
+      id: uid() + i, createdAt: Date.now() + i, name: r[1], platform: revP[r[2]] || "other",
+      listDate: r[0] || todayStr(), listPrice: n(r[3]), cost: n(r[4]), status,
+      soldDate: status === "sold" ? (r[6] || null) : null,
+      soldPrice: status === "sold" ? n(r[7]) : null,
+      fee: status === "sold" ? n(r[8]) : null,
+      shipping: status === "sold" ? n(r[9]) : null,
+      packing: status === "sold" ? n(r[10]) : null,
+      memo: r[12] || ""
+    });
+  }
+  if (!parsed.length) throw new Error("no rows");
+  if (items.length && confirm(s.confirmImportReplace)) items = parsed; else items = items.concat(parsed);
+  save(); renderList();
+  alert(rep(s.imported, parsed.length));
+}
+
+document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
+$("#filterChips").querySelectorAll(".chip").forEach(c => c.addEventListener("click", () => {
+  filter = c.dataset.filter;
+  $("#filterChips").querySelectorAll(".chip").forEach(x => x.classList.toggle("active", x === c));
+  renderList();
+}));
+$("#fab").addEventListener("click", () => openEdit(null));
+$("#cancelBtn").addEventListener("click", () => showView("list"));
+$("#saveBtn").addEventListener("click", saveItem);
+$("#deleteBtn").addEventListener("click", () => {
+  if (!confirm(t().confirmDelete)) return;
+  items = items.filter(i => i.id !== editingId); save(); showView("list"); renderList();
+});
+$("#fStatus").addEventListener("change", () => { syncSoldFields(); refreshPreview(); });
+["#fListPrice","#fCost","#fSoldPrice","#fFee","#fShipping","#fPacking"].forEach(id =>
+  $(id).addEventListener("input", refreshPreview));
+$("#prevMonth").addEventListener("click", () => { shiftMonth(-1); });
+$("#nextMonth").addEventListener("click", () => { shiftMonth(1); });
+function shiftMonth(d) {
+  let [y, m] = viewMonth.split("-").map(Number);
+  m += d; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
+  viewMonth = y + "-" + String(m).padStart(2, "0"); renderSummary();
+}
+$("#csvExportBtn").addEventListener("click", exportCsv);
+$("#csvImportBtn").addEventListener("click", () => $("#csvFile").click());
+$("#csvFile").addEventListener("change", e => {
+  const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => { try { importCsv(String(rd.result)); } catch(err) { alert(t().importFailed); } };
+  rd.readAsText(f); e.target.value = "";
+});
+$("#wipeBtn").addEventListener("click", () => {
+  if (!confirm(t().confirmWipe)) return;
+  items = []; save(); renderList(); renderSummary();
+});
+$("#langBtn").addEventListener("click", () => {
+  lang = lang === "ja" ? "en" : "ja";
+  localStorage.setItem(LANG_KEY, lang); applyLang();
+});
+applyLang();
+</script>
+</body>
+</html>
