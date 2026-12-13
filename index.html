@@ -12,9 +12,9 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   :root{
-    --bg:#fdf6ee; --card:#ffffff; --ink:#33302b; --sub:#8a8175;
-    --accent:#e8734a; --accent-dark:#c85a35; --line:#f0e3d3;
-    --green:#2e9e5b; --red:#d64545; --blue:#3a7bd5; --gold:#e6a817;
+    --bg:#fdf6ee; --card:#ffffff; --ink:#33302b; --sub:#6f6455;
+    --accent:#bc4f2c; --accent-dark:#a8431f; --line:#f0e3d3;
+    --green:#1f7a42; --red:#c23737; --blue:#2f6ab8; --gold:#9a6b08;
   }
   body{ font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
     background:var(--bg); color:var(--ink); min-height:100vh; padding-bottom:96px; }
@@ -40,7 +40,7 @@
   .item .row1{ display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
   .item .name{ font-size:16px; font-weight:700; word-break:break-all; }
   .badge{ flex:none; font-size:11px; font-weight:800; padding:3px 9px; border-radius:999px; color:#fff; }
-  .badge.listed{ background:var(--blue); } .badge.sold{ background:var(--green); } .badge.cancelled{ background:#a39a8c; }
+  .badge.listed{ background:var(--blue); } .badge.sold{ background:var(--green); } .badge.cancelled{ background:#7a7264; }
   .badge.plat{ background:#efe6d8; color:var(--sub); }
   .item .meta{ margin-top:6px; font-size:13px; color:var(--sub); display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
   .item .profit{ font-size:17px; font-weight:800; }
@@ -85,6 +85,25 @@
   .month-nav .cur{ font-size:17px; font-weight:800; }
   .note{ font-size:12px; color:var(--sub); line-height:1.8; margin-top:10px; }
   .hidden{ display:none !important; }
+
+/* a11y: focus ring / touch targets / reduced motion */
+:focus-visible{outline:3px solid #1a73e8;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.feedback{border-radius:10px;padding:11px 14px;margin:0 0 12px;font-size:14px;line-height:1.6}
+.feedback[hidden]{display:none}
+.form-err{color:#b93232;font-size:14px;margin-top:12px;min-height:1.4em}
+
+header .lang-btn{min-height:44px;padding:8px 16px}
+.tab,.chip,.seg button{min-height:44px}
+.seg{flex-wrap:wrap}.seg button{flex:1 1 28%}
+.chips,.tabs,.seg{gap:8px}
+.month-nav button{width:44px;height:44px}
+.badge{font-size:12.5px}
+.note{font-size:12.5px}
+th{font-size:12.5px}
+.sum-cell .k{font-size:12.5px}
+input[type=text],input[type=number],input[type=date],select{min-height:44px}
 </style>
 </head>
 <body>
@@ -93,6 +112,7 @@
   <button class="lang-btn" id="langBtn">EN</button>
 </header>
 <main>
+  <div class="feedback" id="feedback" aria-live="polite" hidden></div>
   <div class="tabs">
     <button class="tab active" data-view="list" id="tabList"></button>
     <button class="tab" data-view="summary" id="tabSummary"></button>
@@ -114,17 +134,17 @@
   <!-- 登録・編集 -->
   <section class="view" id="view-edit">
     <div class="card">
-      <label id="lbName"></label>
+      <label id="lbName" for="fName"></label>
       <input type="text" id="fName" maxlength="60">
       <label id="lbPlatform"></label>
-      <div class="seg" id="fPlatform"></div>
+      <div class="seg" id="fPlatform" role="group" aria-labelledby="lbPlatform"></div>
       <div class="grid2">
-        <div><label id="lbListDate"></label><input type="date" id="fListDate"></div>
-        <div><label id="lbListPrice"></label><input type="number" id="fListPrice" inputmode="numeric" min="0"></div>
+        <div><label id="lbListDate" for="fListDate"></label><input type="date" id="fListDate"></div>
+        <div><label id="lbListPrice" for="fListPrice"></label><input type="number" id="fListPrice" inputmode="numeric" min="0"></div>
       </div>
       <div class="grid2">
-        <div><label id="lbCost"></label><input type="number" id="fCost" inputmode="numeric" min="0"></div>
-        <div><label id="lbStatus"></label>
+        <div><label id="lbCost" for="fCost"></label><input type="number" id="fCost" inputmode="numeric" min="0"></div>
+        <div><label id="lbStatus" for="fStatus"></label>
           <select id="fStatus">
             <option value="listed"></option>
             <option value="sold"></option>
@@ -134,18 +154,19 @@
       </div>
       <div id="soldFields" class="hidden">
         <div class="grid2">
-          <div><label id="lbSoldDate"></label><input type="date" id="fSoldDate"></div>
-          <div><label id="lbSoldPrice"></label><input type="number" id="fSoldPrice" inputmode="numeric" min="0"></div>
+          <div><label id="lbSoldDate" for="fSoldDate"></label><input type="date" id="fSoldDate"></div>
+          <div><label id="lbSoldPrice" for="fSoldPrice"></label><input type="number" id="fSoldPrice" inputmode="numeric" min="0"></div>
         </div>
         <div class="grid2">
-          <div><label id="lbFee"></label><input type="number" id="fFee" inputmode="numeric" min="0"></div>
-          <div><label id="lbShipping"></label><input type="number" id="fShipping" inputmode="numeric" min="0"></div>
+          <div><label id="lbFee" for="fFee"></label><input type="number" id="fFee" inputmode="numeric" min="0"></div>
+          <div><label id="lbShipping" for="fShipping"></label><input type="number" id="fShipping" inputmode="numeric" min="0"></div>
         </div>
-        <div><label id="lbPacking"></label><input type="number" id="fPacking" inputmode="numeric" min="0"></div>
+        <div><label id="lbPacking" for="fPacking"></label><input type="number" id="fPacking" inputmode="numeric" min="0"></div>
       </div>
-      <label id="lbMemo"></label>
+      <label id="lbMemo" for="fMemo"></label>
       <textarea id="fMemo" maxlength="200"></textarea>
       <div class="preview" id="preview"></div>
+      <div class="form-err" id="formErr" aria-live="polite"></div>
       <button class="btn primary" id="saveBtn"></button>
       <button class="btn ghost" id="cancelBtn"></button>
       <button class="btn danger hidden" id="deleteBtn"></button>
@@ -155,9 +176,9 @@
   <!-- サマリ -->
   <section class="view" id="view-summary">
     <div class="month-nav">
-      <button id="prevMonth">‹</button>
+      <button id="prevMonth" aria-label="前の月 / Previous month">‹</button>
       <div class="cur" id="curMonth"></div>
-      <button id="nextMonth">›</button>
+      <button id="nextMonth" aria-label="次の月 / Next month">›</button>
     </div>
     <div class="card">
       <div class="sum-grid" id="monthSummary"></div>
@@ -169,7 +190,7 @@
     </div>
     <div class="card">
       <h3 id="monthTableTitle" style="font-size:15px;margin-bottom:8px;"></h3>
-      <div style="overflow-x:auto;"><table id="monthTable"></table></div>
+      <div class="table-wrap"><table id="monthTable"></table></div>
     </div>
   </section>
 
@@ -185,7 +206,7 @@
     </div>
   </section>
 </main>
-<button class="fab" id="fab">＋</button>
+<button class="fab" id="fab" aria-label="商品を追加 / Add item">＋</button>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
@@ -331,12 +352,12 @@ function renderList() {
       const p = profitOf(it);
       right = '<div class="profit ' + (p >= 0 ? "plus" : "minus") + '">' + (p >= 0 ? "+" : "") + money(p) + "</div>";
     }
-    return '<div class="card item" data-id="' + it.id + '"><div class="row1"><div class="name">' +
+    return '<div class="card item" tabindex="0" role="button" data-id="' + it.id + '"><div class="row1"><div class="name">' +
       escapeHtml(it.name) + '</div><span class="badge ' + it.status + '">' + stLabel + "</span></div>" +
       '<div class="meta">' + meta + "</div>" +
       (right ? '<div style="margin-top:6px;text-align:right;">' + right + "</div>" : "") + "</div>";
   }).join("");
-  box.querySelectorAll(".item").forEach(el => el.addEventListener("click", () => openEdit(el.dataset.id)));
+  box.querySelectorAll(".item").forEach(el => { el.addEventListener("click", () => openEdit(el.dataset.id)); el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openEdit(el.dataset.id); } }); });
 }
 function escapeHtml(x) { return String(x ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c])); }
 
@@ -396,7 +417,7 @@ function refreshPreview() {
 function saveItem() {
   const s = t();
   const name = $("#fName").value.trim();
-  if (!name) { alert(s.nameRequired); return; }
+  if (!name) { showFormError(s.nameRequired); return; }
   const status = $("#fStatus").value;
   const rec = {
     id: editingId || uid(),
@@ -512,7 +533,7 @@ function importCsv(text) {
   if (!parsed.length) throw new Error("no rows");
   if (items.length && confirm(s.confirmImportReplace)) items = parsed; else items = items.concat(parsed);
   save(); renderList();
-  alert(rep(s.imported, parsed.length));
+  showFeedback(rep(s.imported, parsed.length), false);
 }
 
 document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
@@ -543,7 +564,7 @@ $("#csvImportBtn").addEventListener("click", () => $("#csvFile").click());
 $("#csvFile").addEventListener("change", e => {
   const f = e.target.files[0]; if (!f) return;
   const rd = new FileReader();
-  rd.onload = () => { try { importCsv(String(rd.result)); } catch(err) { alert(t().importFailed); } };
+  rd.onload = () => { try { importCsv(String(rd.result)); } catch(err) { showFeedback(t().importFailed, true); } };
   rd.readAsText(f); e.target.value = "";
 });
 $("#wipeBtn").addEventListener("click", () => {
@@ -557,5 +578,39 @@ $("#langBtn").addEventListener("click", () => {
 applyLang();
 </script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "6eab04615e0d4e8c944a2d7a89e90d4f"}'></script><!-- End Cloudflare Web Analytics -->
+
+<script>
+/* a11y helpers: aria-pressed sync + inline feedback (aria-live) */
+(function(){
+  var SEL='button.chip,button.tab,.seg button,.lang-toggle button,#favFilter';
+  function sync(el){ if(el.matches&&el.matches(SEL)) el.setAttribute('aria-pressed', (el.classList.contains('on')||el.classList.contains('active'))?'true':'false'); }
+  function syncAll(root){ (root.querySelectorAll?root:document).querySelectorAll(SEL).forEach(sync); if(root!==document) sync(root); }
+  syncAll(document);
+  new MutationObserver(function(muts){
+    muts.forEach(function(m){
+      if(m.type==='attributes') sync(m.target);
+      m.addedNodes&&m.addedNodes.forEach(function(n){ if(n.nodeType===1) syncAll(n); });
+    });
+  }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+  window.showFeedback=function(msg,isError){
+    var el=document.getElementById('feedback');
+    if(!el){ el=document.createElement('div'); el.id='feedback'; el.className='feedback'; el.setAttribute('aria-live','polite'); document.body.prepend(el); }
+    el.hidden=false;
+    el.style.background=isError?'#fdecec':'#e8f5ec';
+    el.style.color=isError?'#8f1d1d':'#14532d';
+    el.style.border='1px solid '+(isError?'#e5a3a3':'#9fd3ae');
+    el.textContent='';
+    requestAnimationFrame(function(){ el.textContent=msg; el.scrollIntoView({block:'nearest'}); });
+  };
+  window.showFormError=function(msg){
+    var el=document.getElementById('formErr');
+    if(el){ el.textContent=''; requestAnimationFrame(function(){ el.textContent=msg; }); var f=document.querySelector('#view-edit input'); if(f) f.focus(); }
+    else window.showFeedback(msg,true);
+  };
+  var editView=document.getElementById('view-edit');
+  if(editView) new MutationObserver(function(){ if(editView.classList.contains('active')){ var e=document.getElementById('formErr'); if(e) e.textContent=''; } })
+    .observe(editView,{attributes:true,attributeFilter:['class']});
+})();
+</script>
 </body>
 </html>
