@@ -12,7 +12,7 @@ No sign-up, no server — records are stored only in your browser (localStorage)
 - **Listing records**: item name, platform, listing date, listing price, and cost
 - **Platforms**: Mercari / Rakuma / Yahoo! Auctions / Yahoo! Flea Market / Other (fees auto-calculated from typical rates, editable)
 - **Automatic profit**: sold price − fee − shipping − packing − cost, plus a live estimated-profit preview while you type
-- **Status tracking**: Listed / Sold / Cancelled, days listed, and a highlight for items unsold for 30+ days
+- **Status tracking**: Listed / Sold / Cancelled, days listed, and a highlight for items unsold for 30+ days. The item list is automatically paged to fit your screen height — use the "Newer / Older" buttons to flip pages (totals always cover all items)
 - **Monthly & yearly summaries**: items sold, sales, fees, cost, and profit per month, with a by-month table. Yearly profit helps at tax time
 - **CSV export & import**: for spreadsheets, backup, and migration
 - **Japanese / English UI**: toggle at the top right (your data stays untouched)

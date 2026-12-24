@@ -28,7 +28,7 @@
   header .lang-btn{ background:rgba(255,255,255,.22); color:#fff; border:2px solid rgba(255,255,255,.65);
     border-radius:999px; padding:4px 14px; font-size:14px; font-weight:700; cursor:pointer; }
   main{ max-width:640px; margin:0 auto; padding:14px 12px 0; }
-  .tabs{ display:flex; gap:6px; margin-bottom:14px; }
+  .tabs{ position:sticky; top:var(--header-h,68px); z-index:9; display:flex; gap:6px; margin-bottom:14px; padding:6px 0; background:var(--bg); }
   .tab{ flex:1; padding:10px 4px; border:none; border-radius:12px; background:#f3e7d7; color:var(--sub);
     font-size:14px; font-weight:700; cursor:pointer; }
   .tab.active{ background:var(--accent); color:#fff; }
@@ -107,6 +107,11 @@ header .lang-btn{min-height:44px;padding:8px 16px}
 th{font-size:12.5px}
 .sum-cell .k{font-size:12.5px}
 input[type=text],input[type=number],input[type=date],select{min-height:44px}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 12px}
+.pager button{min-width:88px;min-height:44px;padding:10px 12px;font-size:15px;font-weight:800;border:2px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);cursor:pointer}
+.pager button:disabled{color:var(--sub);cursor:not-allowed}
+.pager .page-info{font-size:14px;font-weight:700;color:var(--sub);text-align:center}
+.item .meta .profit{margin-left:auto}
 </style>
 </head>
 <body>
@@ -132,6 +137,11 @@ input[type=text],input[type=number],input[type=date],select{min-height:44px}
     </div>
     <div id="listStats"></div>
     <div id="itemList"></div>
+    <nav class="pager" id="listPager" aria-label="商品のページ">
+      <button id="listPrevBtn">← 新しい</button>
+      <span class="page-info" id="listPageInfo" aria-live="polite"></span>
+      <button id="listNextBtn">古い →</button>
+    </nav>
   </section>
 
   <!-- 登録・編集 -->
@@ -245,6 +255,7 @@ const STR = {
     csvExport: "CSVを書き出す", csvImport: "CSVを読み込む", wipe: "すべての記録を削除",
     imported: "{0}件を読み込みました。", importFailed: "CSVを読み込めませんでした。形式を確認してください。",
     nameRequired: "商品名を入れてください。",
+    pageNewer: "← 新しい", pageOlder: "古い →", pagerLabel: "商品のページ", pageInfo: "{0}〜{1} / {2}件",
     yen: "円"
   },
   en: {
@@ -273,6 +284,7 @@ const STR = {
     csvExport: "Export CSV", csvImport: "Import CSV", wipe: "Delete all records",
     imported: "Imported {0} items.", importFailed: "Could not import the CSV. Please check the format.",
     nameRequired: "Please enter an item name.",
+    pageNewer: "← Newer", pageOlder: "Older →", pagerLabel: "Item pages", pageInfo: "{0}–{1} of {2}",
     yen: "JPY"
   }
 };
@@ -316,6 +328,9 @@ function applyLang() {
   $("#saveBtn").textContent = s.save; $("#cancelBtn").textContent = s.cancel; $("#deleteBtn").textContent = s.del;
   $("#dataTitle").textContent = s.dataTitle; $("#dataDesc").textContent = s.dataDesc;
   $("#csvExportBtn").textContent = s.csvExport; $("#csvImportBtn").textContent = s.csvImport; $("#wipeBtn").textContent = s.wipe;
+  $("#listPrevBtn").textContent = s.pageNewer;
+  $("#listNextBtn").textContent = s.pageOlder;
+  $("#listPager").setAttribute("aria-label", s.pagerLabel);
   renderPlatformSeg(); renderList(); renderSummary();
 }
 
@@ -324,10 +339,52 @@ function showView(v) {
   document.querySelectorAll(".view").forEach(x => x.classList.remove("active"));
   $("#view-" + v).classList.add("active");
   $("#fab").classList.toggle("hidden", v === "edit");
+  if (v === "list") renderList();
   if (v === "summary") renderSummary();
   window.scrollTo(0, 0);
 }
 
+let listPage = 0, listPageSize = 0;
+function measureListPageSize() {
+  const box = $("#itemList"), pager = $("#listPager");
+  const probe = document.createElement("div");
+  probe.className = "card item";
+  probe.setAttribute("aria-hidden", "true");
+  probe.style.cssText = "position:absolute;visibility:hidden;left:0;width:" + box.clientWidth + "px";
+  const s = t();
+  probe.innerHTML = '<div class="row1"><div class="name">' + (lang === "ja" ? "商品名サンプル" : "Sample item") +
+    '</div><span class="badge sold">' + s.stSold + '</span></div>' +
+    '<div class="meta"><span class="badge plat">' + s.plat.mercari + '</span><span>' + rep(s.listedOn, "2026-12-24") +
+    '</span><span>' + rep(s.daysToSell, 30) + '</span>' +
+    '<span class="profit plus">+' + money(1000) + '</span></div>';
+  box.appendChild(probe);
+  const cardH = probe.offsetHeight + (parseFloat(getComputedStyle(probe).marginBottom) || 0);
+  probe.remove();
+  const svhProbe = document.createElement("div");
+  svhProbe.style.cssText = "position:fixed;visibility:hidden;height:100svh;width:0";
+  document.body.appendChild(svhProbe);
+  const viewH = svhProbe.offsetHeight || window.innerHeight;
+  svhProbe.remove();
+  const header = document.querySelector("header");
+  document.documentElement.style.setProperty("--header-h", header.offsetHeight + "px");
+  const main = document.querySelector("main");
+  const tabs = document.querySelector(".tabs"), chips = $("#filterChips"), stats = $("#listStats");
+  const block = el => el.offsetHeight + (parseFloat(getComputedStyle(el).marginBottom) || 0);
+  let pagerH = pager.offsetHeight;
+  if (!pagerH) {
+    const prevDisplay = pager.style.display;
+    pager.style.display = "flex"; pager.style.visibility = "hidden";
+    pagerH = pager.offsetHeight;
+    pager.style.display = prevDisplay; pager.style.visibility = "";
+  }
+  const pagerBlock = pagerH + (parseFloat(getComputedStyle(pager).marginBottom) || 0);
+  const fabClearance = 82; // FAB(60px) + bottom(22px): ページャーをFABの上に収める
+  const avail = viewH - header.offsetHeight - (parseFloat(getComputedStyle(main).paddingTop) || 0)
+    - block(tabs) - block(chips)
+    - stats.offsetHeight - (stats.firstElementChild ? (parseFloat(getComputedStyle(stats.firstElementChild).marginBottom) || 0) : 0)
+    - pagerBlock - fabClearance - 2;
+  return Math.min(20, Math.max(3, Math.floor(avail / cardH)));
+}
 function renderList() {
   const s = t();
   const listed = items.filter(i => i.status === "listed");
@@ -337,8 +394,23 @@ function renderList() {
   const sorted = [...items].sort((a, b) => (b.listDate || "").localeCompare(a.listDate || "") || (b.createdAt||0) - (a.createdAt||0));
   const shown = filter === "all" ? sorted : sorted.filter(i => i.status === filter);
   const box = $("#itemList");
+  // 一覧のページング（TimeTrial方式）: 100svh から sticky ヘッダー・
+  // タブ・フィルタ・集計カード・ページャーと、右下FABにページャーが
+  // 隠れない分の余白を引いて、1画面に収まる件数を決める。
+  // 集計（出品中件数・仕入れ総額）は全件が対象のまま。
+  const prevSize = listPageSize;
+  listPageSize = $("#view-list").classList.contains("active") ? measureListPageSize() : (prevSize || 5);
+  if (prevSize && prevSize !== listPageSize) listPage = Math.floor(listPage * prevSize / listPageSize);
+  const pageCount = Math.max(1, Math.ceil(shown.length / listPageSize));
+  listPage = Math.min(Math.max(0, listPage), pageCount - 1);
+  const pageStart = listPage * listPageSize;
+  const pageItems = shown.slice(pageStart, pageStart + listPageSize);
+  $("#listPager").style.display = shown.length > 0 && pageCount > 1 ? "flex" : "none";
+  $("#listPrevBtn").disabled = listPage === 0;
+  $("#listNextBtn").disabled = listPage >= pageCount - 1;
+  $("#listPageInfo").textContent = shown.length ? rep(s.pageInfo, pageStart + 1, pageStart + pageItems.length, shown.length) : "";
   if (!shown.length) { box.innerHTML = '<div class="empty">' + (items.length ? s.emptyFilter : s.empty) + "</div>"; return; }
-  box.innerHTML = shown.map(it => {
+  box.innerHTML = pageItems.map(it => {
     const stLabel = it.status === "listed" ? s.stListed : it.status === "sold" ? s.stSold : s.stCancelled;
     let meta = '<span class="badge plat">' + s.plat[it.platform] + "</span>";
     meta += "<span>" + rep(s.listedOn, it.listDate || "-") + "</span>";
@@ -350,15 +422,13 @@ function renderList() {
       const d = daysBetween(it.listDate, it.soldDate);
       if (!isNaN(d) && d >= 0) meta += "<span>" + rep(s.daysToSell, d) + "</span>";
     }
-    let right = "";
     if (it.status === "sold") {
       const p = profitOf(it);
-      right = '<div class="profit ' + (p >= 0 ? "plus" : "minus") + '">' + (p >= 0 ? "+" : "") + money(p) + "</div>";
+      meta += '<span class="profit ' + (p >= 0 ? "plus" : "minus") + '">' + (p >= 0 ? "+" : "") + money(p) + "</span>";
     }
     return '<div class="card item" tabindex="0" role="button" data-id="' + it.id + '"><div class="row1"><div class="name">' +
       escapeHtml(it.name) + '</div><span class="badge ' + it.status + '">' + stLabel + "</span></div>" +
-      '<div class="meta">' + meta + "</div>" +
-      (right ? '<div style="margin-top:6px;text-align:right;">' + right + "</div>" : "") + "</div>";
+      '<div class="meta">' + meta + "</div></div>";
   }).join("");
   box.querySelectorAll(".item").forEach(el => { el.addEventListener("click", () => openEdit(el.dataset.id)); el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openEdit(el.dataset.id); } }); });
 }
@@ -436,7 +506,7 @@ function saveItem() {
     memo: $("#fMemo").value.trim()
   };
   if (editingId) items = items.map(i => i.id === editingId ? rec : i); else items.push(rec);
-  save(); showView("list"); renderList();
+  save(); listPage = 0; showView("list"); renderList();
 }
 
 function agg(list) {
@@ -542,6 +612,7 @@ function importCsv(text) {
 document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
 $("#filterChips").querySelectorAll(".chip").forEach(c => c.addEventListener("click", () => {
   filter = c.dataset.filter;
+  listPage = 0;
   $("#filterChips").querySelectorAll(".chip").forEach(x => x.classList.toggle("active", x === c));
   renderList();
 }));
@@ -572,11 +643,24 @@ $("#csvFile").addEventListener("change", e => {
 });
 $("#wipeBtn").addEventListener("click", () => {
   if (!confirm(t().confirmWipe)) return;
-  items = []; save(); renderList(); renderSummary();
+  items = []; save(); listPage = 0; renderList(); renderSummary();
 });
 $("#langBtn").addEventListener("click", () => {
   lang = lang === "ja" ? "en" : "ja";
   localStorage.setItem(LANG_KEY, lang); applyLang();
+});
+$("#listPrevBtn").addEventListener("click", () => { if (listPage > 0) { listPage--; renderList(); window.scrollTo(0, 0); } });
+$("#listNextBtn").addEventListener("click", () => { listPage++; renderList(); window.scrollTo(0, 0); });
+// 回転・リサイズで件数を決め直す（見ていた先頭項目を含むページを維持）
+let lastViewW = window.innerWidth, lastViewH = window.innerHeight, resizeTimer = null;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    const w = window.innerWidth, hgt = window.innerHeight;
+    if (w === lastViewW && Math.abs(hgt - lastViewH) < 24) return;
+    lastViewW = w; lastViewH = hgt;
+    if ($("#view-list").classList.contains("active")) renderList();
+  }, 200);
 });
 applyLang();
 </script>
